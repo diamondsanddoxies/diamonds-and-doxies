@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diamonds and Doxies Loyalty Tracker</title>
+  <style>
+    body {
+      font-family: "Poppins", sans-serif;
+      background: #fffafc;
+      color: #333;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: #c76eb7;
+      font-size: 2em;
+    }
+
+    h2 {
+      color: #a95b9c;
+    }
+
+    input[type="text"],
+    select {
+      padding: 10px;
+      width: 70%;
+      border: 2px solid #c76eb7;
+      border-radius: 6px;
+      outline: none;
+      margin-top: 10px;
+    }
+
+    button {
+      padding: 10px 15px;
+      background: #c76eb7;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 5px;
+    }
+
+    button:hover {
+      background: #a95b9c;
+    }
+
+    .progress-bar {
+      height: 20px;
+      width: 100%;
+      background: #eee;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress {
+      height: 100%;
+      width: 0%;
+      background: #c76eb7;
+      transition: width 0.3s;
+    }
+
+    ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    li {
+      background: #f9e6f4;
+      margin: 5px 0;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+
+    .freebie-item {
+      background: #e1ffe4;
+    }
+
+    .reset-btn {
+      background: #ff7b7b;
+    }
+
+    .reset-btn:hover {
+      background: #d46464;
+    }
+
+    .section {
+      margin-top: 30px;
+    }
+
+    .customer-view {
+      background: #fff;
+      border: 2px solid #c76eb7;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 20px;
+    }
+
+    .customer-view h3 {
+      color: #c76eb7;
+    }
+
+    .link-box {
+      background: #f9e6f4;
+      padding: 10px;
+      border-radius: 6px;
+      word-break: break-all;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>💎 Diamonds and Doxies Loyalty Tracker 🐾</h1>
+
+  <!-- Owner Section -->
+  <div id="ownerDashboard">
+    <div class="section">
+      <h2>Customer Management</h2>
+      <input type="text" id="newCustomerName" placeholder="Add new customer name" />
+      <button onclick="addCustomer()">Add Customer</button>
+      <br />
+      <label>Select Customer:</label>
+      <select id="customerSelect" onchange="switchCustomer()"></select>
+    </div>
+
+    <div class="section" id="ownerSection" style="display:none;">
+      <h2>Owner Tracker Controls</h2>
+      <input type="text" id="codeInput" placeholder="Enter purchase code" />
+      <button onclick="addCode()">Add Code</button>
+      <button class="reset-btn" onclick="resetCustomer()">Reset This Customer</button>
+
+      <div class="points">
+        Points: <span id="points">0</span> / 10
+      </div>
+
+      <div class="progress-bar">
+        <div class="progress" id="progress"></div>
+      </div>
+
+      <div>
+        <h3>Codes Entered:</h3>
+        <ul id="codeList"></ul>
+      </div>
+
+      <div>
+        <h3>🎁 Freebies Earned:</h3>
+        <ul id="freebieList"></ul>
+      </div>
+
+      <div class="link-box">
+        <strong>Customer Share Link:</strong>
+        <div id="shareLink"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Read-Only View -->
+  <div class="section customer-view" id="publicView" style="display:none;">
+    <h3>Diamonds and Doxies Loyalty Status</h3>
+    <p><strong>Customer:</strong> <span id="viewName"></span></p>
+    <p><strong>Points:</strong> <span id="viewPoints"></span> / 10</p>
+    <div class="progress-bar"><div class="progress" id="viewProgress"></div></div>
+    <p><strong>Freebies Earned:</strong></p>
+    <ul id="viewFreebies"></ul>
+  </div>
+
+  <script>
+    let customers = {};
+    let currentCustomer = null;
+
+    // Load data on startup
+    window.onload = () => {
+      const saved = JSON.parse(localStorage.getItem("multiLoyaltyData"));
+      if (saved) customers = saved;
+
+      const params = new URLSearchParams(window.location.search);
+      const publicName = params.get("customer");
+
+      if (publicName && customers[publicName]) {
+        showPublicView(publicName);
+      } else {
+        updateCustomerSelect();
+      }
+    };
+
+    function saveData() {
+      localStorage.setItem("multiLoyaltyData", JSON.stringify(customers));
+    }
+
+    function addCustomer() {
+      const name = document.getElementById("newCustomerName").value.trim();
+      if (!name || customers[name]) return alert("Please enter a unique customer name.");
+      customers[name] = { points: 0, codes: [], freebies: [] };
+      document.getElementById("newCustomerName").value = "";
+      updateCustomerSelect();
+      saveData();
+    }
+
+    function updateCustomerSelect() {
+      const select = document.getElementById("customerSelect");
+      select.innerHTML = '<option value="">-- Select Customer --</option>';
+      for (let name in customers) {
+        select.innerHTML += `<option value="${name}">${name}</option>`;
+      }
+    }
+
+    function switchCustomer() {
+      const name = document.getElementById("customerSelect").value;
+      currentCustomer = name || null;
+      if (!name) {
+        document.getElementById("ownerSection").style.display = "none";
+        return;
+      }
+      updateTracker();
+    }
+
+    function addCode() {
+      if (!currentCustomer) return;
+      const c = customers[currentCustomer];
+      const code = document.getElementById("codeInput").value.trim();
+      if (!code) return;
+
+      if (c.points >= 10) {
+        alert("This customer already earned a freebie! Redeem before adding new codes.");
+        return;
+      }
+
+      c.codes.push(code);
+      c.points++;
+      document.getElementById("codeInput").value = "";
+
+      if (c.points === 10) {
+        const freebie = {
+          date: new Date().toLocaleString(),
+          codesUsed: [...c.codes],
+        };
+        c.freebies.push(freebie);
+        c.codes = [];
+        c.points = 0;
+        alert(`🎉 ${currentCustomer} earned a freebie!`);
+      }
+
+      updateTracker();
+      saveData();
+    }
+
+    function resetCustomer() {
+      if (!currentCustomer) return;
+      if (confirm(`Reset data for ${currentCustomer}?`)) {
+        customers[currentCustomer] = { points: 0, codes: [], freebies: [] };
+        updateTracker();
+        saveData();
+      }
+    }
+
+    function updateTracker() {
+      const c = customers[currentCustomer];
+      if (!c) return;
+
+      document.getElementById("ownerSection").style.display = "block";
+      document.getElementById("points").innerText = c.points;
+      document.getElementById("progress").style.width = c.points * 10 + "%";
+      document.getElementById("codeList").innerHTML = c.codes.map(cd => `<li>${cd}</li>`).join("");
+      document.getElementById("freebieList").innerHTML = c.freebies
+        .map(f => `<li class="freebie-item">🎁 ${f.date}<br><small>${f.codesUsed.join(", ")}</small></li>`)
+        .join("");
+
+      const shareUrl = `${window.location.origin}${window.location.pathname}?customer=${encodeURIComponent(currentCustomer)}`;
+      document.getElementById("shareLink").innerHTML = `<a href="${shareUrl}" target="_blank">${shareUrl}</a>`;
+    }
+
+    // Public view mode
+    function showPublicView(name) {
+      const c = customers[name];
+      document.body.style.background = "#fff";
+      document.getElementById("ownerDashboard").style.display = "none";
+      document.getElementById("publicView").style.display = "block";
+      document.getElementById("viewName").innerText = name;
+      document.getElementById("viewPoints").innerText = c.points;
+      document.getElementById("viewProgress").style.width = c.points * 10 + "%";
+      document.getElementById("viewFreebies").innerHTML = c.freebies
+        .map(f => `<li>🎁 ${f.date}</li>`)
+        .join("");
+    }
+  </script>
+</body>
+</html>
